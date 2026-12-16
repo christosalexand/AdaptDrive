@@ -1,12 +1,13 @@
-
 import cv2
 import mediapipe as mp
 import time
 import numpy as np
+import csv
 
 from src.camera import open_camera
 from src.head_pose import estimate_head_pose
 from src.calibration import SAMPLE_COUNT, calculate_neutral_pose
+from src.filters import EMA
 
 
 def main():
@@ -29,6 +30,18 @@ def main():
 
     calibration_samples = []
     neutral_pose = None
+
+    recording_phase = "idle"
+    recorded_samples = []
+    session_start = None
+
+    filters = {
+        "yaw": EMA(alpha=0.3),
+        "pitch": EMA(alpha=0.3),
+        "roll": EMA(alpha=0.3)
+    }
+
+    control_state = "STOP"
 
     try:
         with FaceLandmarker.create_from_options(options) as landmarker:
@@ -57,6 +70,8 @@ def main():
                     mp_image, timestamp
                 )
 
+                tracking_valid = False
+
                 if (
                     result.face_landmarks
                     and result.facial_transformation_matrixes
@@ -64,12 +79,11 @@ def main():
                     matrix = result.facial_transformation_matrixes[0]
 
                     if matrix.shape == (4, 4) and np.all(np.isfinite(matrix)):
+                        tracking_valid = True
                         yaw, pitch, roll = estimate_head_pose(matrix)
 
                         if neutral_pose is None:
-                            calibration_samples.append(
-                                (yaw, pitch, roll)
-                            )
+                            calibration_samples.append((yaw, pitch, roll))
 
                             if len(calibration_samples) == SAMPLE_COUNT:
                                 neutral_pose = calculate_neutral_pose(
@@ -92,24 +106,38 @@ def main():
                             relative_pitch = pitch - neutral_pose[1]
                             relative_roll = roll - neutral_pose[2]
 
+                            filtered_yaw = filters["yaw"].update(relative_yaw)
+                            filtered_pitch = filters["pitch"].update(relative_pitch)
+                            filtered_roll = filters["roll"].update(relative_roll)
+
+                            control_state = "ACTIVE"
+
+                            if recording_phase != "idle":
+                                recorded_samples.append((
+                                    time.monotonic() - session_start,
+                                    recording_phase,
+                                    relative_yaw,
+                                    relative_pitch,
+                                    relative_roll
+                                ))
+
                             print(
-                                f"Yaw: {relative_yaw:6.2f} | "
-                                f"Pitch: {relative_pitch:6.2f} | "
-                                f"Roll: {relative_roll:6.2f}",
+                                f"Yaw: {filtered_yaw:6.2f} | "
+                                f"Pitch: {filtered_pitch:6.2f} | "
+                                f"Roll: {filtered_roll:6.2f} | "
+                                f"State: {control_state}",
                                 end="\r"
                             )
 
-                    elif neutral_pose is None:
-                        calibration_samples.clear()
-
-                else:
+                if not tracking_valid:
                     if neutral_pose is None:
                         calibration_samples.clear()
 
-                    print(
-                        "TRACKING LOST - STOP",
-                        end="\r"
-                    )
+                    for signal_filter in filters.values():
+                        signal_filter.reset()
+
+                    control_state = "STOP"
+                    print("TRACKING LOST - STOP", end="\r")
 
                 height, width, _ = frame.shape
 
@@ -123,11 +151,49 @@ def main():
                 preview = cv2.flip(frame, 1)
                 cv2.imshow("AdaptDrive - Face Tracking", preview)
 
-                if cv2.waitKey(1) & 0xFF == ord("q"):
+                key = cv2.waitKey(1) & 0xFF
+
+                if key == ord("1"):
+                    if recording_phase == "idle":
+                        session_start = time.monotonic()
+
+                    recording_phase = "stationary"
+                    print("\nRecording stationary measurements")
+
+                elif key == ord("2"):
+                    if recording_phase == "idle":
+                        session_start = time.monotonic()
+
+                    recording_phase = "movement"
+                    print("\nRecording movement measurements")
+
+                elif key == ord("0"):
+                    recording_phase = "idle"
+                    print("\nRecording paused")
+
+                elif key == ord("q"):
                     break
 
     finally:
         camera.release()
+        if recorded_samples:
+            with open("data/head_pose_step_test_01.csv", "w", newline="") as file: # Change accordignly
+                writer = csv.writer(file)
+
+                writer.writerow([
+                    "time_s",
+                    "phase",
+                    "yaw_deg",
+                    "pitch_deg",
+                    "roll_deg"
+                ])
+
+                writer.writerows(recorded_samples)
+
+            print(
+                f"Saved {len(recorded_samples)} measurements "
+                "to data/head_pose_step_test_01.csv"
+            )
         cv2.destroyAllWindows()
 
 
