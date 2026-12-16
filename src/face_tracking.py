@@ -9,6 +9,8 @@ from src.head_pose import estimate_head_pose
 from src.calibration import SAMPLE_COUNT, calculate_neutral_pose
 from src.filters import EMA
 
+from src.control import update_control
+
 
 def main():
     BaseOptions = mp.tasks.BaseOptions
@@ -42,6 +44,10 @@ def main():
     }
 
     control_state = "STOP"
+
+    current_steering = 0.0
+    current_speed = 0.0
+    last_control_time = time.monotonic()
 
     try:
         with FaceLandmarker.create_from_options(options) as landmarker:
@@ -110,6 +116,18 @@ def main():
                             filtered_pitch = filters["pitch"].update(relative_pitch)
                             filtered_roll = filters["roll"].update(relative_roll)
 
+                            now = time.monotonic()
+                            dt = now - last_control_time
+                            last_control_time = now
+
+                            current_steering, current_speed = update_control(
+                                filtered_roll,
+                                filtered_pitch,
+                                current_steering,
+                                current_speed,
+                                dt
+)
+
                             control_state = "ACTIVE"
 
                             if recording_phase != "idle":
@@ -125,6 +143,8 @@ def main():
                                 f"Yaw: {filtered_yaw:6.2f} | "
                                 f"Pitch: {filtered_pitch:6.2f} | "
                                 f"Roll: {filtered_roll:6.2f} | "
+                                f"Steering: {current_steering:+.2f} | "
+                                f"Speed: {current_speed:+.2f} | "
                                 f"State: {control_state}",
                                 end="\r"
                             )
@@ -137,6 +157,10 @@ def main():
                         signal_filter.reset()
 
                     control_state = "STOP"
+                    current_steering = 0.0
+                    current_speed = 0.0
+                    last_control_time = time.monotonic()
+
                     print("TRACKING LOST - STOP", end="\r")
 
                 height, width, _ = frame.shape
@@ -149,6 +173,37 @@ def main():
                         cv2.circle(frame, (x, y), 1, (0, 255, 0), -1)
 
                 preview = cv2.flip(frame, 1)
+
+                cv2.putText(
+                    preview,
+                    f"Steering: {current_steering:+.2f}",
+                    (20, 35),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    f"Speed: {current_speed:+.2f}",
+                    (20, 65),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0),
+                    2
+                )
+
+                cv2.putText(
+                    preview,
+                    f"State: {control_state}",
+                    (20, 95),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 255, 0) if control_state == "ACTIVE" else (0, 0, 255),
+                    2
+                )
+
                 cv2.imshow("AdaptDrive - Face Tracking", preview)
 
                 key = cv2.waitKey(1) & 0xFF
