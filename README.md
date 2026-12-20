@@ -13,9 +13,11 @@ The software then:
 1. Calibrates a neutral head position using 30 valid measurements.
 2. Calculates head movement relative to that neutral position.
 3. Applies an Exponential Moving Average filter to smooth the measurements.
-4. Monitors tracking validity and enters a software STOP state when tracking is lost.
+4. Maps head movements to proportional steering and speed commands.
+5. Monitors tracking validity and enters a software STOP state when tracking is lost.
+6. Sends the control commands to a differential-drive vehicle simulator.
 
-The current software prototype demonstrates camera capture, head-pose estimation, calibration, filtering and tracking-loss handling.
+The simulator models a two-wheel differential-drive robot, using the individual wheel velocities to calculate its movement and turning trajectory.
 
 ## Current development status
 
@@ -25,15 +27,19 @@ The current software prototype demonstrates camera capture, head-pose estimation
 - Neutral-pose calibration.
 - Relative yaw, pitch and roll calculation.
 - EMA filtering.
+- Signal-processing experiments, including filter comparisons and synthetic tremor tests.
+- Proportional head-controlled steering and speed.
+- Rate-limited control commands.
 - Software STOP state on tracking loss.
-- Recorded datasets and filter comparison experiments.
+- Two-wheel differential-drive vehicle simulation.
+- Differential-drive arc integration.
+- Webcam-to-simulator integration.
+- Recorded testing datasets and simulation demonstrations.
 
 **Planned**
-- Mapping head movement to steering and speed commands.
+- Python-to-ESP32 communication.
 - Physical low-speed robot prototype.
 - Motor-controller integration and hardware safety testing.
-
-AdaptDrive is a research prototype, not a road vehicle, wheelchair controller or certified medical device.
 
 ## Project structure
 
@@ -41,8 +47,8 @@ AdaptDrive is a research prototype, not a road vehicle, wheelchair controller or
 - `experiments/` — Signal-processing experiments and analysis scripts.
 - `data/` — Model asset and recorded datasets.
 - `results/` — Experimental graphs.
-- `firmware/` — Planned microcontroller firmware.
-- `simulator/` — Vehicle simulation code.
+- `firmware/` — Microcontroller firmware.
+- `simulator/` — Differential-drive vehicle simulation.
 - `docs/` — Design decisions and project documentation.
 - `media/` — Testing and prototype evidence.
 
@@ -50,16 +56,26 @@ AdaptDrive is a research prototype, not a road vehicle, wheelchair controller or
 
 Python 3.10 is used for development.
 
-Create and activate a virtual environment, install the dependencies from `requirements.txt`, and run:
+Create and activate a virtual environment, install the dependencies from `requirements.txt`, and run the webcam-based tracking system:
 
 ```bash
 python -m src.face_tracking
+```
+
+To launch the integrated head-controlled vehicle simulator:
+
+```bash
+python -m simulator.display
 ```
 
 The webcam and the MediaPipe Face Landmarker model must be available.
 
 ## Limitations
 
-The current prototype has been tested with webcam-based head tracking and recorded measurements. Synthetic tremor experiments are simulations, not clinical evaluations. Physical motor control has not yet been integrated or validated.
+The current prototype has been tested with webcam-based head tracking and a simulated differential-drive vehicle. Synthetic tremor experiments are simulations, not clinical evaluations.
+
+Physical motor control has not yet been integrated or validated. The software STOP state is not a substitute for an independent physical emergency-stop mechanism.
+
+AdaptDrive is a research prototype, not a road vehicle, wheelchair controller or certified medical device.
 
 See `docs/design_decisions.md` for the engineering choices and experimental reasoning.

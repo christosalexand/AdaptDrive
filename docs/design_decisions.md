@@ -76,3 +76,20 @@ Head movements are converted into normalised steering and speed commands ranging
 - **Tracking loss:** Immediately resets both software commands to zero, bypassing rate limiting.
 
 These are initial control parameters and may be adjusted following further testing.
+
+## 7. Differential-drive vehicle simulation
+
+The simulator models a two-wheel differential-drive robot.
+
+The average of the left and right wheel velocities determines
+linear velocity, while their difference determines angular velocity.
+
+The vehicle follows the resulting circular trajectory using
+exact differential-drive arc integration.
+
+Turning is proportional to both steering input and driving speed.
+This prevents the robot from unnecessarily rotating in place
+during normal forward or reverse movement.
+
+The simulator receives steering, speed and tracking status from
+the existing webcam-based control pipeline.

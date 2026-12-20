@@ -12,7 +12,7 @@ from src.filters import EMA
 from src.control import update_control
 
 
-def main():
+def main(shared_state=None):
     BaseOptions = mp.tasks.BaseOptions
     FaceLandmarker = mp.tasks.vision.FaceLandmarker
     FaceLandmarkerOptions = mp.tasks.vision.FaceLandmarkerOptions
@@ -51,7 +51,7 @@ def main():
 
     try:
         with FaceLandmarker.create_from_options(options) as landmarker:
-            while True:
+            while shared_state is None or shared_state["running"]:
                 success, frame = camera.read()
 
                 if not success:
@@ -163,6 +163,11 @@ def main():
 
                     print("TRACKING LOST - STOP", end="\r")
 
+                if shared_state is not None:
+                    shared_state["steering"] = current_steering
+                    shared_state["speed"] = current_speed
+                    shared_state["status"] = control_state
+
                 height, width, _ = frame.shape
 
                 for face in result.face_landmarks:
@@ -249,6 +254,10 @@ def main():
                 f"Saved {len(recorded_samples)} measurements "
                 "to data/head_pose_step_test_01.csv"
             )
+
+        if shared_state is not None:
+            shared_state["running"] = False
+        
         cv2.destroyAllWindows()
 
 
