@@ -164,7 +164,7 @@ def main(shared_state=None):
                     print("TRACKING LOST - STOP", end="\r")
 
                 if shared_state is not None:
-                    shared_state["steering"] = current_steering
+                    shared_state["steering"] = -current_steering
                     shared_state["speed"] = current_speed
                     shared_state["status"] = control_state
 

@@ -4,6 +4,7 @@ import threading
 
 from simulator.vehicle import Vehicle
 from src.face_tracking import main as run_face_tracking
+from src.esp32 import run_esp32
 
 
 WIDTH = 1100
@@ -91,6 +92,14 @@ def main():
 
     tracking_thread.start()
 
+    esp32_thread = threading.Thread(
+        target=run_esp32,
+        args=(shared_state,),
+        daemon=True
+    )
+
+    esp32_thread.start()
+
 
 
     while running and tracking_thread.is_alive():
@@ -143,7 +152,10 @@ def main():
         pygame.display.flip()
 
     shared_state["running"] = False
+
     tracking_thread.join(timeout=2)
+    esp32_thread.join(timeout=2)
+
     pygame.quit()
 
 
