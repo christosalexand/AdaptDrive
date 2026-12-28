@@ -1,4 +1,3 @@
-
 import threading
 
 from src.face_tracking import main as run_face_tracking
